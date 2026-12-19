@@ -118,3 +118,25 @@ def test_repair_marks_a_location_us_that_todays_rules_read_as_us():
     assert repair({**stored, "location": "Tbilisi, Georgia", "is_us": True, "countries": "US"})["is_us"] is True
     # Nothing to do for a row already right.
     assert repair({**stored, "location": "London, UK"})["is_us"] is False
+
+
+def test_cornerstone_rows_get_the_public_job_page_not_the_sign_in_link():
+    """Real links from 2026-12-19: /careersite/N/job/ID sends a visitor to sign in; /home/requisition/ID shows the job."""
+    from fleet.rows import cornerstone_job_url, repair
+    old = "https://bc.csod.com/ux/ats/careersite/2/job/11453?c=bc"
+    new = "https://bc.csod.com/ux/ats/careersite/2/home/requisition/11453?c=bc"
+    assert cornerstone_job_url(old) == new
+    assert cornerstone_job_url("https://linde.csod.com/ux/ats/careersite/23/job/34660?c=linde").endswith(
+        "/careersite/23/home/requisition/34660?c=linde")
+    assert cornerstone_job_url(new) == new                                         # already public
+    assert cornerstone_job_url("https://evil.example/ux/ats/careersite/2/job/1") == "https://evil.example/ux/ats/careersite/2/job/1"
+    assert cornerstone_job_url("https://bc.csod.com/ux/ats/careersite/2/job/abc") == "https://bc.csod.com/ux/ats/careersite/2/job/abc"
+    assert cornerstone_job_url(None) is None
+    kw = {"ats": "cornerstone", "slug": "bc", "board": "cornerstone:bc", "scraper": FakeScraper(), "scraper_version": "v",
+          "fetched_at": "t"}
+    a = to_row(fake_job(url=old, ats_id=None), **kw)
+    assert a["url"] == "https://bc.csod.com/ux/ats/careersite/2/home/requisition/11453?c=bc"
+    from fleet.ids import job_id
+    assert a["job_id"] == job_id("cornerstone", "bc", None, old)                # a fixed link is not a new job
+    fixed = repair({"ats": "cornerstone", "board_id": "cornerstone:bc", "url": old, "company_name": "Boston College"})
+    assert fixed["url"] == new
