@@ -66,14 +66,34 @@ def oracle_job_url(url: str | None, ats_job_id: str | None) -> str | None:
     return f"https://{parts.netloc}/hcmUI/CandidateExperience/en/sites/{site}/job/{job}"
 
 
+_CSOD_JOB = re.compile(r"^(/ux/ats/careersite/\d+)/job/(\d+)/?$")
+
+
+def cornerstone_job_url(url: str | None) -> str | None:
+    """The job's public page on Cornerstone (csod.com). The scraper gives `/ux/ats/careersite/N/job/ID`,
+    which sends a visitor to a sign-in page; `/ux/ats/careersite/N/home/requisition/ID` opens the
+    posting itself (checked 2026-12-19 on 9 employers, 9 of 9 showed the job, the old form 0 of 9)."""
+    if not url:
+        return url
+    parts = urlsplit(url)
+    m = _CSOD_JOB.match(parts.path)
+    if not parts.netloc.lower().endswith(".csod.com") or not m:
+        return url
+    return parts._replace(path=f"{m.group(1)}/home/requisition/{m.group(2)}").geturl()
+
+
 def to_row(job: Any, *, ats: str, slug: str, board: str, scraper: Any, scraper_version: str, fetched_at: str,
            company: str | None = None) -> dict:
     """`company` is the registry's name for the board; the scrapers often give only the slug."""
     url = _s(job.url)
     if ats == "oracle":
         url = oracle_job_url(url, _s(getattr(job, "ats_id", None)))
+    # The id comes from the link as the scraper gave it, so a fixed link is not a new job.
+    id_url = url
+    if ats == "cornerstone":
+        url = cornerstone_job_url(url)
     row = {
-        "job_id": job_id(ats, slug, getattr(job, "ats_id", None), url),
+        "job_id": job_id(ats, slug, getattr(job, "ats_id", None), id_url),
         "board_id": board,
         "ats": ats,
         "slug": slug,
@@ -144,6 +164,8 @@ def repair(row: dict, names: dict[str, str] | None = None) -> dict:
                        city=out.get("city") or loc.city, is_us=True)
     if out.get("ats") == "oracle":
         out["url"] = canonical_url(oracle_job_url(out.get("url"), out.get("ats_job_id"))) or out.get("url")
+    if out.get("ats") == "cornerstone":
+        out["url"] = canonical_url(cornerstone_job_url(out.get("url"))) or out.get("url")
     if names is not None and out.get("board_id") in names:
         name = names[out["board_id"]]
         if name:
