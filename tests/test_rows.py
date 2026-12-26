@@ -140,3 +140,24 @@ def test_cornerstone_rows_get_the_public_job_page_not_the_sign_in_link():
     assert a["job_id"] == job_id("cornerstone", "bc", None, old)                # a fixed link is not a new job
     fixed = repair({"ats": "cornerstone", "board_id": "cornerstone:bc", "url": old, "company_name": "Boston College"})
     assert fixed["url"] == new
+
+
+def test_amazon_rows_get_the_public_job_page_not_the_sign_in_link():
+    """Real links from 2026-12-26: account.amazon.jobs/jobs/ID/apply sends a visitor to sign in; www.amazon.jobs/en/jobs/ID shows the job."""
+    from fleet.rows import amazon_job_url, repair
+    old = "https://account.amazon.jobs/jobs/10584830/apply"
+    new = "https://www.amazon.jobs/en/jobs/10584830"
+    assert amazon_job_url(old) == new
+    assert amazon_job_url("https://account.amazon.com/jobs/3159373/apply") == "https://www.amazon.jobs/en/jobs/3159373"
+    assert amazon_job_url("https://account.amazon.jobs/en/jobs/77/apply") == "https://www.amazon.jobs/en/jobs/77"   # with a locale
+    assert amazon_job_url(new) == new                                                  # already public
+    assert amazon_job_url("https://account.amazon.jobs.evil.example/jobs/1/apply") == "https://account.amazon.jobs.evil.example/jobs/1/apply"
+    assert amazon_job_url("https://account.amazon.jobs/jobs/abc/apply") == "https://account.amazon.jobs/jobs/abc/apply"
+    assert amazon_job_url(None) is None
+    kw = {"ats": "amazon", "slug": "amazon", "board": "amazon:amazon", "scraper": FakeScraper(), "scraper_version": "v",
+          "fetched_at": "t"}
+    a = to_row(fake_job(url=old, ats_id=None), **kw)
+    assert a["url"] == new
+    from fleet.ids import job_id
+    assert a["job_id"] == job_id("amazon", "amazon", None, old)                       # a fixed link is not a new job
+    assert repair({**a, "url": old})["url"] == new                                     # stored rows are fixed too
