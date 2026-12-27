@@ -82,6 +82,26 @@ def cornerstone_job_url(url: str | None) -> str | None:
     return parts._replace(path=f"{m.group(1)}/home/requisition/{m.group(2)}").geturl()
 
 
+_AMAZON_APPLY = re.compile(r"^(/[a-z]{2,3}(?:-[a-z0-9]{2,4})?)?/jobs/(\d+)(/apply)?/?$", re.IGNORECASE)
+
+
+def amazon_job_url(url: str | None) -> str | None:
+    """The job's public page on Amazon. The scraper gives `account.amazon.jobs/jobs/ID/apply` (or account.amazon.com),
+    which sends a visitor to Amazon's sign-in page; `www.amazon.jobs/en/jobs/ID` opens the posting (checked
+    2026-12-26: 6 of 6 sampled live jobs opened their job page; Recrutas held 820 live Amazon jobs with the
+    sign-in link)."""
+    if not url:
+        return url
+    parts = urlsplit(url)
+    m = _AMAZON_APPLY.match(parts.path)
+    host = (parts.hostname or "").lower()
+    # Sign-in hosts always; the public host only when the link is its /apply form.
+    if not m or not (host in ("account.amazon.jobs", "account.amazon.com")
+                     or (host in ("www.amazon.jobs", "amazon.jobs") and m.group(3))):
+        return url
+    return f"https://www.amazon.jobs/en/jobs/{m.group(2)}"  # English page: Recrutas is US only (review round 2)
+
+
 def to_row(job: Any, *, ats: str, slug: str, board: str, scraper: Any, scraper_version: str, fetched_at: str,
            company: str | None = None) -> dict:
     """`company` is the registry's name for the board; the scrapers often give only the slug."""
@@ -92,6 +112,8 @@ def to_row(job: Any, *, ats: str, slug: str, board: str, scraper: Any, scraper_v
     id_url = url
     if ats == "cornerstone":
         url = cornerstone_job_url(url)
+    if ats == "amazon":
+        url = amazon_job_url(url)
     row = {
         "job_id": job_id(ats, slug, getattr(job, "ats_id", None), id_url),
         "board_id": board,
@@ -166,6 +188,8 @@ def repair(row: dict, names: dict[str, str] | None = None) -> dict:
         out["url"] = canonical_url(oracle_job_url(out.get("url"), out.get("ats_job_id"))) or out.get("url")
     if out.get("ats") == "cornerstone":
         out["url"] = canonical_url(cornerstone_job_url(out.get("url"))) or out.get("url")
+    if out.get("ats") == "amazon":
+        out["url"] = canonical_url(amazon_job_url(out.get("url"))) or out.get("url")
     if names is not None and out.get("board_id") in names:
         name = names[out["board_id"]]
         if name:
