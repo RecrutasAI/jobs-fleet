@@ -82,7 +82,7 @@ def cornerstone_job_url(url: str | None) -> str | None:
     return parts._replace(path=f"{m.group(1)}/home/requisition/{m.group(2)}").geturl()
 
 
-_AMAZON_APPLY = re.compile(r"^(?:/[a-z]{2}(?:-[a-z]{2})?)?/jobs/(\d+)(?:/apply)?/?$", re.IGNORECASE)
+_AMAZON_APPLY = re.compile(r"^(/[a-z]{2,3}(?:-[a-z0-9]{2,4})?)?/jobs/(\d+)(/apply)?/?$", re.IGNORECASE)
 
 
 def amazon_job_url(url: str | None) -> str | None:
@@ -94,9 +94,13 @@ def amazon_job_url(url: str | None) -> str | None:
         return url
     parts = urlsplit(url)
     m = _AMAZON_APPLY.match(parts.path)
-    if parts.netloc.lower() not in ("account.amazon.jobs", "account.amazon.com") or not m:
+    host = (parts.hostname or "").lower()
+    # Sign-in hosts always; the public host only when the link is its /apply form.
+    if not m or not (host in ("account.amazon.jobs", "account.amazon.com")
+                     or (host in ("www.amazon.jobs", "amazon.jobs") and m.group(3))):
         return url
-    return f"https://www.amazon.jobs/en/jobs/{m.group(1)}"
+    locale = (m.group(1) or "/en").lower()  # keep the language the scraper read; English when none
+    return f"https://www.amazon.jobs{locale}/jobs/{m.group(2)}"
 
 
 def to_row(job: Any, *, ats: str, slug: str, board: str, scraper: Any, scraper_version: str, fetched_at: str,
