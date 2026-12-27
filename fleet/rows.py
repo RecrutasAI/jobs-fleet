@@ -82,7 +82,7 @@ def cornerstone_job_url(url: str | None) -> str | None:
     return parts._replace(path=f"{m.group(1)}/home/requisition/{m.group(2)}").geturl()
 
 
-_AMAZON_APPLY = re.compile(r"^(?:/[a-z]{2}(?:-[a-z]{2})?)?/jobs/(\d+)(?:/apply)?/?$", re.I)
+_AMAZON_APPLY = re.compile(r"^(?:/[a-z]{2}(?:-[a-z]{2})?)?/jobs/(\d+)(?:/apply)?/?$", re.IGNORECASE)
 
 
 def amazon_job_url(url: str | None) -> str | None:
