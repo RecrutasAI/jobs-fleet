@@ -99,8 +99,7 @@ def amazon_job_url(url: str | None) -> str | None:
     if not m or not (host in ("account.amazon.jobs", "account.amazon.com")
                      or (host in ("www.amazon.jobs", "amazon.jobs") and m.group(3))):
         return url
-    locale = (m.group(1) or "/en").lower()  # keep the language the scraper read; English when none
-    return f"https://www.amazon.jobs{locale}/jobs/{m.group(2)}"
+    return f"https://www.amazon.jobs/en/jobs/{m.group(2)}"  # English page: Recrutas is US only (review round 2)
 
 
 def to_row(job: Any, *, ats: str, slug: str, board: str, scraper: Any, scraper_version: str, fetched_at: str,

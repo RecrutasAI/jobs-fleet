@@ -154,12 +154,12 @@ def test_amazon_rows_get_the_public_job_page_not_the_sign_in_link():
     assert amazon_job_url("https://account.amazon.jobs.evil.example/jobs/1/apply") == "https://account.amazon.jobs.evil.example/jobs/1/apply"
     assert amazon_job_url("https://account.amazon.jobs/jobs/abc/apply") == "https://account.amazon.jobs/jobs/abc/apply"
     assert amazon_job_url(None) is None
-    # review round 1: the public host's /apply form, a port, and the scraper's own language are kept
+    # review rounds 1-2: the public host's /apply form, a port, any locale (always the English page)
     assert amazon_job_url("https://www.amazon.jobs/en/jobs/10584830/apply") == new
     assert amazon_job_url("https://amazon.jobs/jobs/5/apply") == "https://www.amazon.jobs/en/jobs/5"
     assert amazon_job_url("https://account.amazon.jobs:443/jobs/5/apply") == "https://www.amazon.jobs/en/jobs/5"
-    assert amazon_job_url("https://account.amazon.jobs/es-mx/jobs/42/apply") == "https://www.amazon.jobs/es-mx/jobs/42"
-    assert amazon_job_url("https://account.amazon.jobs/zh-hans/jobs/42/apply") == "https://www.amazon.jobs/zh-hans/jobs/42"
+    assert amazon_job_url("https://account.amazon.jobs/es-mx/jobs/42/apply") == "https://www.amazon.jobs/en/jobs/42"   # US only: English page
+    assert amazon_job_url("https://account.amazon.jobs/zh-hans/jobs/42/apply") == "https://www.amazon.jobs/en/jobs/42"
     assert amazon_job_url("https://www.amazon.jobs/en/jobs/42") == "https://www.amazon.jobs/en/jobs/42"  # public page untouched
     kw = {"ats": "amazon", "slug": "amazon", "board": "amazon:amazon", "scraper": FakeScraper(), "scraper_version": "v",
           "fetched_at": "t"}
