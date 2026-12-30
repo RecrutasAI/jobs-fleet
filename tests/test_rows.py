@@ -168,3 +168,18 @@ def test_amazon_rows_get_the_public_job_page_not_the_sign_in_link():
     from fleet.ids import job_id
     assert a["job_id"] == job_id("amazon", "amazon", None, old)                       # a fixed link is not a new job
     assert repair({**a, "url": old})["url"] == new                                     # stored rows are fixed too
+
+
+def test_scrapers_country_wins_over_a_state_read_off_the_text():
+    # 2026-12-30: SmartRecruiters gave country "ge" for "., , Georgia" (a Tbilisi job); the text alone reads the US state.
+    from fleet.rows import repair
+    row = to_row(fake_job(location="., , Georgia", country_iso="ge", title="Customer Support Specialist (Tbilisi)"),
+                 ats="smartrecruiters", slug="gcore", board="smartrecruiters:gcore",
+                 scraper=FakeScraper(), scraper_version="0.3.0", fetched_at="2026-12-30T00:00:00+00:00")
+    assert row["is_us"] is False and row["countries"] == "GE"
+    assert repair(dict(row))["is_us"] is False          # the repair step must not mark it US again
+    # The US state still reads as US when no other country is stated, or when the scraper says US.
+    for c in (None, "US"):
+        us = to_row(fake_job(location="Atlanta, Georgia", country_iso=c), ats="smartrecruiters", slug="x", board="b",
+                    scraper=FakeScraper(), scraper_version="0.3.0", fetched_at="2026-12-30T00:00:00+00:00")
+        assert us["is_us"] is True
