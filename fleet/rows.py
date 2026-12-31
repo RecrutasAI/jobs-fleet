@@ -150,10 +150,11 @@ def to_row(job: Any, *, ats: str, slug: str, board: str, scraper: Any, scraper_v
     loc = parse_location(row["location"], row["is_remote"])
     countries = list(loc.countries)
     stated = (row["country_iso"] or "").upper()
-    if stated and stated != "US":
-        # The scraper's own country wins over a US read off the text (2026-12-30: SmartRecruiters said "ge" for
-        # "., , Georgia", a Tbilisi job; the text read Georgia as the US state and the job reached US feeds).
-        countries = [c for c in countries if c != "US"]
+    if stated and stated != "US" and countries == ["US"]:
+        # The scraper's own country wins when the text names only a "US" place (2026-12-30: SmartRecruiters said "ge"
+        # for "., , Georgia", a Tbilisi job; the text read Georgia as the US state). A multi-place posting that names
+        # a real US location ("Berlin; New York, NY") keeps US next to the stated country (review of #24).
+        countries = []
     if stated and stated not in countries:
         countries.insert(0, stated)
     row.update(

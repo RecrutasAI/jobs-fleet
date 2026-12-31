@@ -183,3 +183,9 @@ def test_scrapers_country_wins_over_a_state_read_off_the_text():
         us = to_row(fake_job(location="Atlanta, Georgia", country_iso=c), ats="smartrecruiters", slug="x", board="b",
                     scraper=FakeScraper(), scraper_version="0.3.0", fetched_at="2026-12-30T00:00:00+00:00")
         assert us["is_us"] is True
+
+
+def test_multi_location_posting_keeps_us_next_to_a_stated_country():
+    row = to_row(fake_job(location="Berlin, Germany; New York, NY", country_iso="de"), ats="smartrecruiters", slug="x",
+                 board="b", scraper=FakeScraper(), scraper_version="0.3.0", fetched_at="2026-12-30T00:00:00+00:00")
+    assert row["is_us"] is True and "DE" in row["countries"].split("|")
