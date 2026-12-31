@@ -149,8 +149,14 @@ def to_row(job: Any, *, ats: str, slug: str, board: str, scraper: Any, scraper_v
     # location text. Not part of content_hash: adding these fields is not a posting change.
     loc = parse_location(row["location"], row["is_remote"])
     countries = list(loc.countries)
-    if row["country_iso"] and row["country_iso"].upper() not in countries:
-        countries.insert(0, row["country_iso"].upper())
+    stated = (row["country_iso"] or "").upper()
+    if stated and stated != "US" and countries == ["US"]:
+        # The scraper's own country wins when the text names only a "US" place (2026-12-30: SmartRecruiters said "ge"
+        # for "., , Georgia", a Tbilisi job; the text read Georgia as the US state). A multi-place posting that names
+        # a real US location ("Berlin; New York, NY") keeps US next to the stated country (review of #24).
+        countries = []
+    if stated and stated not in countries:
+        countries.insert(0, stated)
     row.update(
         countries="|".join(countries) or None,
         country_iso=(row["country_iso"] or loc.country_iso),
@@ -177,7 +183,9 @@ def repair(row: dict, names: dict[str, str] | None = None) -> dict:
     text, so a removal waits for the board's next read (to_row).
     """
     out = dict(row)
-    if not out.get("is_us") and out.get("location"):
+    stated_non_us = (out.get("country_iso") or "").upper() not in ("", "US")
+    # A stored non-US country can only have come from the scraper (the text's own read would be US), so it wins.
+    if not out.get("is_us") and out.get("location") and not stated_non_us:
         loc = parse_location(out["location"], out.get("is_remote"))
         if loc.is_us:
             countries = [c for c in (out.get("countries") or "").split("|") if c]
